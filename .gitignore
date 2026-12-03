@@ -1,0 +1,7 @@
+venv/
+venv_old/
+env2/
+data/
+models/
+__pycache__/
+*.pth
