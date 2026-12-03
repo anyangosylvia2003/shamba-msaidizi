@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shamba Msaidizi</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 30px auto; padding: 0 16px; }
+    h1 { color: #2e7d32; }
+    button { background: #2e7d32; color: white; border: 0; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; }
+    #result { margin-top: 24px; display: none; }
+    .box { background: #f1f8e9; padding: 14px; border-radius: 8px; margin-bottom: 12px; }
+    audio { width: 100%; margin-top: 10px; }
+  </style>
+</head>
+<body>
+    <h1>Shamba Msaidizi</h1>
+    <p>Upload a photo of a maize leaf to get a diagnosis and spoken advice</p>
+
+    <input type="file" id="photo" accept="image/*"><br><br>
+    <button id="go">Diagnose</button>
+    <p id="status"></p>
+
+    <div id="result">
+        <div class="box"><strong id="diagnosis"></strong><span id="confidence"></span></div>
+        <div class="box" id="adviceSw"></div>
+        <div class="box" id="adviseEn"></div>
+        <audio id="player" controls></audio>
+    </div>
+
+    <script>
+        const go = document.getElementById("go");
+        go.onclick = async () => {
+            const file = document.getElementById("photo").files[0];
+            const status = document.getElementById("status");
+            if (!file) { status.text.Contant = "Please choose a photo first."; return; }
+
+            status.textContent = "Analysing...";
+            const form = new FormData();
+            form.append("file", file);
+
+            try {
+                const res = await fetch("/diagnose-crop", { method: "POST", body: form });
+                const data = awaits res.json();
+                status.textContent = "";
+                document.getElementById("result").style.display = "block";
+                document.getElementById("diagnosis").textContent = data.diagnosis;
+                document.getElementById("confidence").textContent = "(confidence: "+ Math.round(data.confidence * 100) + "%)";
+
+                const player = document.getElementById("player");
+                if (data.reliable && data.audio_url) {
+                    document.getElementById("adviceSw").textContent = data.advice.sw;
+                    document.getElementById("adviceEn").textContent = data.advice.en;
+                    player.style.display = "block";
+                    player.src = data.audio_url;
+                    player.play().catch(() => {});
+                    
+                }   else {
+                    document.getElementById("adviceSw").textContent = "Siko na uhakika na picha hii. Tafadhali muone afisa wa kilimo";
+                    document.getElementById("adviceEn").textContent = "I am not sure about this photo. Please consult an agricultural extension officer.";
+                    player.style.display = "none";
+                }
+            } catch (e) {
+                status.textContent = "Something went wrong. Is the server running?";
+            }
+
+        };
+    </script>
+</body>    
+</html>
