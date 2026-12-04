@@ -24,46 +24,49 @@
     <div id="result">
         <div class="box"><strong id="diagnosis"></strong><span id="confidence"></span></div>
         <div class="box" id="adviceSw"></div>
-        <div class="box" id="adviseEn"></div>
+        <div class="box" id="adviceEn"></div>
         <audio id="player" controls></audio>
     </div>
 
     <script>
+        function setText(id, text) {
+            const el = document.getElementById(id);
+            if (!el) throw new Error("Missing element with id" + id);
+            el.textContent = text;
+        }
+
         const go = document.getElementById("go");
         go.onclick = async () => {
             const file = document.getElementById("photo").files[0];
-            const status = document.getElementById("status");
-            if (!file) { status.text.Contant = "Please choose a photo first."; return; }
+            if (!file) { setText("status", "Please choose a photo first."); return; }
 
-            status.textContent = "Analysing...";
+            setText("status", "Analysing...");
             const form = new FormData();
             form.append("file", file);
 
             try {
                 const res = await fetch("/diagnose-crop", { method: "POST", body: form });
-                const data = awaits res.json();
-                status.textContent = "";
+                const data = await res.json();
+                setText("status", "");
                 document.getElementById("result").style.display = "block";
-                document.getElementById("diagnosis").textContent = data.diagnosis;
-                document.getElementById("confidence").textContent = "(confidence: "+ Math.round(data.confidence * 100) + "%)";
+                setText("diagnosis", data.diagnosis);
+                setText("confidence", "(confidence: " + Math.round(data.confidence * 100) +"%)");
 
                 const player = document.getElementById("player");
                 if (data.reliable && data.audio_url) {
-                    document.getElementById("adviceSw").textContent = data.advice.sw;
-                    document.getElementById("adviceEn").textContent = data.advice.en;
+                    setText("adviceSw", data.advice.sw);
+                    setText("adviceEn", data.advice.en);
                     player.style.display = "block";
                     player.src = data.audio_url;
-                    player.play().catch(() => {});
-                    
+                    player.play().catch(() => {})
                 }   else {
-                    document.getElementById("adviceSw").textContent = "Siko na uhakika na picha hii. Tafadhali muone afisa wa kilimo";
-                    document.getElementById("adviceEn").textContent = "I am not sure about this photo. Please consult an agricultural extension officer.";
+                    setText("adviceSw", "Siko na uhakika na picha hii. Tafadhali muone afisa wa kilimo.");
+                    setText("adviceEn", "I am not sure about this photo. Please consult an agricultural extension officer");
                     player.style.display = "none";
                 }
-            } catch (e) {
-                status.textContent = "Something went wrong. Is the server running?";
+            }   catch (e) {
+                setText("status", "Error: " + e.message);
             }
-
         };
     </script>
 </body>    

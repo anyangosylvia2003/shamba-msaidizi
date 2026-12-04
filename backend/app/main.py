@@ -53,7 +53,7 @@ async def diagnose_crop(file: UploadFile = File(...)):
     return {
         "diagnosis": CLASSES[best],
         "confidence": round(confidence, 3),
-        "audio_url": f"/advice-audio?diagnosis={diagnosis.replace('', '%20')}&lang=sw" if reliable else None,
+        "audio_url": f"/advice-audio?diagnosis={diagnosis.replace(' ', '%20')}&lang=sw" if reliable else None,
         "reliable": confidence >= 0.6,
         "all_scores": {CLASSES[i]: round(float(probs[i]), 3) for i in range(len(CLASSES))},
         "advice": ADVICE.get(CLASSES[best], {}),
