@@ -6,68 +6,158 @@
   <title>Shamba Msaidizi</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 600px; margin: 30px auto; padding: 0 16px; }
-    h1 { color: #2e7d32; }
+    h1, h2 { color: #2e7d32; }
     button { background: #2e7d32; color: white; border: 0; padding: 12px 20px; font-size: 16px; border-radius: 6px; cursor: pointer; }
-    #result { margin-top: 24px; display: none; }
+    .hidden { display: none; }
     .box { background: #f1f8e9; padding: 14px; border-radius: 8px; margin-bottom: 12px; }
     audio { width: 100%; margin-top: 10px; }
+    label { display: block; margin: 4px 0; }
   </style>
 </head>
 <body>
-    <h1>Shamba Msaidizi</h1>
-    <p>Upload a photo of a maize leaf to get a diagnosis and spoken advice</p>
 
-    <input type="file" id="photo" accept="image/*"><br><br>
-    <button id="go">Diagnose</button>
-    <p id="status"></p>
+  <h1>Shamba Msaidizi</h1>
 
-    <div id="result">
-        <div class="box"><strong id="diagnosis"></strong><span id="confidence"></span></div>
-        <div class="box" id="adviceSw"></div>
-        <div class="box" id="adviceEn"></div>
-        <audio id="player" controls></audio>
-    </div>
+  <!-- ============ CROPS ============ -->
+  <h2>Crops</h2>
+  <p>Upload a photo of a maize leaf to get a diagnosis and spoken advice.</p>
+  <input type="file" id="photo" accept="image/*"><br><br>
+  <button id="go">Diagnose</button>
+  <p id="status"></p>
 
-    <script>
-        function setText(id, text) {
-            const el = document.getElementById(id);
-            if (!el) throw new Error("Missing element with id" + id);
-            el.textContent = text;
+  <div id="cropResult" class="hidden">
+    <div class="box"><strong id="diagnosis"></strong> <span id="confidence"></span></div>
+    <div class="box" id="adviceSw"></div>
+    <div class="box" id="adviceEn"></div>
+    <audio id="cropPlayer" controls></audio>
+  </div>
+
+  <hr>
+
+  <!-- ============ LIVESTOCK ============ -->
+  <h2>Livestock</h2>
+  <p>Choose an animal, tick the signs you see, then press Check.</p>
+  <select id="animal"></select>
+  <div id="signs"></div>
+  <br>
+  <button id="check">Check animal</button>
+  <p id="lstatus"></p>
+
+  <div id="livestockResult" class="hidden">
+    <div class="box"><strong id="urgency"></strong> <span id="condition"></span></div>
+    <div class="box" id="ladviceSw"></div>
+    <div class="box" id="ladviceEn"></div>
+    <audio id="livestockPlayer" controls></audio>
+  </div>
+
+  <script>
+    function el(id) {
+      const e = document.getElementById(id);
+      if (!e) throw new Error("Missing element with id: " + id);
+      return e;
+    }
+    function put(id, text) { el(id).textContent = text; }
+    function show(id) { el(id).classList.remove("hidden"); }
+    function playAudio(id, url) {
+      const p = el(id);
+      p.src = url;
+      p.load();
+      p.play().catch(function () {});
+    }
+
+    /* ---------- CROPS ---------- */
+    el("go").onclick = async function () {
+      const file = el("photo").files[0];
+      if (!file) { put("status", "Please choose a photo first."); return; }
+      put("status", "Analysing...");
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const res = await fetch("/diagnose-crop", { method: "POST", body: form });
+        const data = await res.json();
+        put("status", "");
+        show("cropResult");
+        put("diagnosis", data.diagnosis);
+        put("confidence", "(confidence: " + Math.round(data.confidence * 100) + "%)");
+        if (data.reliable && data.audio_url) {
+          put("adviceSw", data.advice.sw);
+          put("adviceEn", data.advice.en);
+          el("cropPlayer").classList.remove("hidden");
+          playAudio("cropPlayer", data.audio_url);
+        } else {
+          put("adviceSw", "Siko na uhakika na picha hii. Tafadhali muone afisa wa kilimo.");
+          put("adviceEn", "I am not sure about this photo. Please consult an agricultural extension officer.");
+          el("cropPlayer").classList.add("hidden");
         }
+      } catch (e) {
+        put("status", "Error: " + e.message);
+      }
+    };
 
-        const go = document.getElementById("go");
-        go.onclick = async () => {
-            const file = document.getElementById("photo").files[0];
-            if (!file) { setText("status", "Please choose a photo first."); return; }
+    /* ---------- LIVESTOCK ---------- */
+    let options = {};
 
-            setText("status", "Analysing...");
-            const form = new FormData();
-            form.append("file", file);
+    function showSigns() {
+      const animal = el("animal").value;
+      const box = el("signs");
+      box.innerHTML = "";
+      const list = options[animal] || [];
+      list.forEach(function (sign) {
+        const label = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = sign;
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(" " + sign));
+        box.appendChild(label);
+      });
+    }
 
-            try {
-                const res = await fetch("/diagnose-crop", { method: "POST", body: form });
-                const data = await res.json();
-                setText("status", "");
-                document.getElementById("result").style.display = "block";
-                setText("diagnosis", data.diagnosis);
-                setText("confidence", "(confidence: " + Math.round(data.confidence * 100) +"%)");
+    async function loadOptions() {
+      try {
+        const res = await fetch("/livestock-options");
+        options = await res.json();
+        const select = el("animal");
+        for (const a in options) {
+          const o = document.createElement("option");
+          o.value = a;
+          o.textContent = a;
+          select.appendChild(o);
+        }
+        showSigns();
+      } catch (e) {
+        put("lstatus", "Error: " + e.message);
+      }
+    }
 
-                const player = document.getElementById("player");
-                if (data.reliable && data.audio_url) {
-                    setText("adviceSw", data.advice.sw);
-                    setText("adviceEn", data.advice.en);
-                    player.style.display = "block";
-                    player.src = data.audio_url;
-                    player.play().catch(() => {})
-                }   else {
-                    setText("adviceSw", "Siko na uhakika na picha hii. Tafadhali muone afisa wa kilimo.");
-                    setText("adviceEn", "I am not sure about this photo. Please consult an agricultural extension officer");
-                    player.style.display = "none";
-                }
-            }   catch (e) {
-                setText("status", "Error: " + e.message);
-            }
-        };
-    </script>
-</body>    
+    el("animal").onchange = showSigns;
+
+    el("check").onclick = async function () {
+      const animal = el("animal").value;
+      const ticked = document.querySelectorAll("#signs input:checked");
+      const signs = Array.from(ticked).map(function (c) { return c.value; });
+      if (signs.length === 0) { put("lstatus", "Please tick at least one sign."); return; }
+      put("lstatus", "Checking...");
+      try {
+        const res = await fetch("/triage-livestock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ animal: animal, signs: signs })
+        });
+        const data = await res.json();
+        put("lstatus", "");
+        show("livestockResult");
+        put("urgency", data.urgency.replace("_", " ").toUpperCase());
+        put("condition", data.possible_condition ? "(" + data.possible_condition + ")" : "");
+        put("ladviceSw", data.advice.sw);
+        put("ladviceEn", data.advice.en);
+        playAudio("livestockPlayer", "/speak?lang=sw&text=" + encodeURIComponent(data.advice.sw));
+      } catch (e) {
+        put("lstatus", "Error: " + e.message);
+      }
+    };
+
+    loadOptions();
+  </script>
+</body>
 </html>

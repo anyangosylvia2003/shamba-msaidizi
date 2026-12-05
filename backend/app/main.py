@@ -112,4 +112,28 @@ def triage_livestock(req: TriageRequest):
             "urgency": urgency,
             "red_flags": red_flags,
             "advice": advice,
-        }                
+        }       
+
+@app.get("/livestock-options")
+def livestock_options():
+     options = {}
+     for c in CONDITIONS.values():
+          for a in c["animals"]:
+               options.setdefault(a, [])
+               for s in c["signs"]:
+                    if s not in options[a]:
+                         options[a].append(s)
+     for a in options:
+          for flag in RED_FLAGS:
+               if flag not in options[a]:
+                    options[a].append(flag)
+     return options
+
+@app.get("/speak")
+def speak(text: str, lang: str = "sw"):
+     if lang not in ("sw", "en") or len(text) > 700:
+          raise HTTPException(status_code=400, detail="Invalid request")
+     path = Path(tempfile.gettempdir()) / f"speak_{abs(hash((text, lang)))}.mp3"
+     gTTS(text=text, lang=lang).save(str(path))
+     return FileResponse(path, media_type="audio/mpeg")                                    
+
